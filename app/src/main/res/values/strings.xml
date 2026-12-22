@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">تقویم شمسی</string>
+    <string name="previous_month">ماه قبلی</string>
+    <string name="next_month">ماه بعدی</string>
+    <string name="today">امروز</string>
+    <string name="selected_day_info">اطلاعات روز انتخاب‌شده</string>
+    <string name="no_events">مناسبتی ثبت نشده است.</string>
+    <string name="no_events_for_year">داده مناسبت‌ها برای این سال در دسترس نیست.</string>
+    <string name="status_workday">روز کاری</string>
+    <string name="status_weekly_holiday">تعطیل هفتگی</string>
+    <string name="status_official_holiday">تعطیل رسمی</string>
+    <string name="status_official_and_weekly_holiday">تعطیل رسمی و هفتگی</string>
+    <string name="week_day_sat">ش</string>
+    <string name="week_day_sun">ی</string>
+    <string name="week_day_mon">د</string>
+    <string name="week_day_tue">س</string>
+    <string name="week_day_wed">چ</string>
+    <string name="week_day_thu">پ</string>
+    <string name="week_day_fri">ج</string>
+</resources>
