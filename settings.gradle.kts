@@ -9,6 +9,8 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
+        // Fallback mirror for networks where dl.google.com is not reachable.
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
     }
 }
 
@@ -17,6 +19,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Fallback mirror for networks where dl.google.com is not reachable.
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
     }
 }
 

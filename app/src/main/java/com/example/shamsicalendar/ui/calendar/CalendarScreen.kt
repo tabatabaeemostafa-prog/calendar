@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,14 +40,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.shamsicalendar.R
+import com.example.shamsicalendar.data.reminder.Reminder
 import com.example.shamsicalendar.domain.util.DateUtils
 import com.example.shamsicalendar.ui.calendar.components.CalendarGrid
 import com.example.shamsicalendar.ui.calendar.components.DayDetailsCard
 import com.example.shamsicalendar.ui.calendar.components.WeekDayHeader
+import com.example.shamsicalendar.ui.reminder.ReminderListCard
+import com.example.shamsicalendar.ui.reminder.components.GradientButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarScreen(viewModel: CalendarViewModel) {
+fun CalendarScreen(
+    viewModel: CalendarViewModel,
+    reminders: List<Reminder> = emptyList(),
+    onAddReminder: () -> Unit = {},
+    onEditReminder: (Reminder) -> Unit = {},
+    onToggleReminder: (Reminder, Boolean) -> Unit = { _, _ -> },
+    onDeleteReminder: (Reminder) -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -102,6 +113,24 @@ fun CalendarScreen(viewModel: CalendarViewModel) {
             DayDetailsCard(
                 selectedDay = state.selectedDay,
                 showNoDataMessage = !state.hasEventsForSelectedYear
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            GradientButton(
+                text = "افزودن یادآوری",
+                onClick = onAddReminder,
+                leadingIcon = Icons.Filled.Add,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ReminderListCard(
+                reminders = reminders,
+                onEditReminder = onEditReminder,
+                onToggleReminder = onToggleReminder,
+                onDeleteReminder = onDeleteReminder
             )
 
             Spacer(modifier = Modifier.height(16.dp))
