@@ -12,6 +12,7 @@ import com.example.shamsicalendar.data.reminder.ReminderDatabase
 import com.example.shamsicalendar.data.reminder.ReminderNotificationHelper
 import com.example.shamsicalendar.data.reminder.ReminderRepository
 import com.example.shamsicalendar.data.reminder.ReminderScheduler
+import com.example.shamsicalendar.data.reminder.ReminderWorkScope
 import com.example.shamsicalendar.data.reminder.RepeatType
 import com.example.shamsicalendar.data.reminder.RepeatUnit
 import com.example.shamsicalendar.domain.model.ShamsiDate
@@ -25,6 +26,7 @@ import com.example.shamsicalendar.domain.reminder.RepeatTab
 import com.example.shamsicalendar.domain.reminder.TimePickerTarget
 import com.example.shamsicalendar.domain.util.CalendarMonthCalculator
 import com.example.shamsicalendar.domain.util.JalaliConverter
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +41,14 @@ class ReminderViewModel(
     private val scheduler: ReminderScheduler,
     private val timeZoneProvider: () -> TimeZone = { TimeZone.getDefault() },
     private val nowProvider: () -> Long = { System.currentTimeMillis() },
-    private val canPostNotifications: () -> Boolean = { true }
+    private val canPostNotifications: () -> Boolean = { true },
+    /**
+     * Scope used for persistence + AlarmManager operations. The real app passes
+     * an application-wide scope so saving/deleting/scheduling cannot be
+     * cancelled when the Activity/ViewModel is destroyed. Tests default to
+     * viewModelScope.
+     */
+    private val operationScope: CoroutineScope? = null
 ) : ViewModel() {
 
     private fun currentToday(): ShamsiDate {
@@ -231,7 +240,13 @@ class ReminderViewModel(
     // ------------------------- Notification card -------------------------
 
     fun onNotificationMethodSelected(method: NotificationMethod) {
-        _formState.update { it.copy(notificationMethod = method) }
+        if (method !in NotificationMethod.selectable) return
+        _formState.update {
+            it.copy(
+                notificationMethod = method,
+                notificationMethodError = null
+            )
+        }
     }
 
     fun onRemindBeforeSelected(option: RemindBefore) {
@@ -424,6 +439,7 @@ class ReminderViewModel(
                     titleError = validation.titleError,
                     timeError = validation.timeError,
                     repeatError = validation.repeatError,
+                    notificationMethodError = validation.notificationMethodError,
                     permissionError = null
                 )
             }
@@ -436,25 +452,27 @@ class ReminderViewModel(
                     titleError = null,
                     timeError = null,
                     repeatError = null,
+                    notificationMethodError = null,
                     permissionError = ReminderValidator.PERMISSION_REQUIRED
                 )
             }
             return
         }
 
-        viewModelScope.launch {
+        launchOperation {
             _formState.update {
                 it.copy(
                     isSaving = true,
                     titleError = null,
                     timeError = null,
                     repeatError = null,
+                    notificationMethodError = null,
                     permissionError = null
                 )
             }
 
             val unit = state.repeatUnit
-            val time = state.time ?: return@launch
+            val time = state.time ?: return@launchOperation
             val now = nowProvider()
             val existing = state.reminderId?.let { repository.getById(it) }
 
@@ -504,7 +522,7 @@ class ReminderViewModel(
     // ------------------------- Reminder list actions -------------------------
 
     fun onToggleReminder(reminder: Reminder, enabled: Boolean) {
-        viewModelScope.launch {
+        launchOperation {
             val updated = reminder.copy(isEnabled = enabled, updatedAt = nowProvider())
             repository.save(updated)
             if (enabled) {
@@ -516,16 +534,21 @@ class ReminderViewModel(
     }
 
     fun onDeleteReminder(reminder: Reminder) {
-        viewModelScope.launch {
+        launchOperation {
             scheduler.cancel(reminder.id)
             repository.delete(reminder)
         }
     }
 
     fun rescheduleAllReminders() {
-        viewModelScope.launch {
+        launchOperation {
             scheduler.rescheduleAll(repository.getAll())
         }
+    }
+
+    private fun launchOperation(block: suspend CoroutineScope.() -> Unit) {
+        val scope = operationScope ?: viewModelScope
+        scope.launch(block = block)
     }
 
     private fun updateDraft(transform: (RepeatDraft) -> RepeatDraft) {
@@ -556,7 +579,8 @@ class ReminderViewModel(
             return ReminderViewModel(
                 repository = repository,
                 scheduler = scheduler,
-                canPostNotifications = { ReminderNotificationHelper.canPostNotifications(appContext) }
+                canPostNotifications = { ReminderNotificationHelper.canPostNotifications(appContext) },
+                operationScope = ReminderWorkScope.scope
             ) as T
         }
     }

@@ -36,7 +36,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -44,6 +46,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.shamsicalendar.data.reminder.ReminderNotificationHelper
 import com.example.shamsicalendar.domain.reminder.TimePickerTarget
@@ -92,7 +96,19 @@ fun ReminderScreen(
         }
     }
 
-    val canScheduleExact = remember { canScheduleExactAlarms(context) }
+    var canScheduleExact by remember { mutableStateOf(canScheduleExactAlarms(context)) }
+
+    // Re-check when returning from system settings; if exact-alarm access was
+    // granted, rebuild existing alarms so they are upgraded to exact alarms.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val allowed = canScheduleExactAlarms(context)
+        if (allowed != canScheduleExact) {
+            canScheduleExact = allowed
+            if (allowed) {
+                viewModel.rescheduleAllReminders()
+            }
+        }
+    }
 
     Scaffold(
         containerColor = ReminderBackground,
@@ -150,7 +166,8 @@ fun ReminderScreen(
                 notificationMethod = state.notificationMethod,
                 remindBefore = state.remindBefore,
                 onNotificationMethodSelected = viewModel::onNotificationMethodSelected,
-                onRemindBeforeSelected = viewModel::onRemindBeforeSelected
+                onRemindBeforeSelected = viewModel::onRemindBeforeSelected,
+                notificationMethodError = state.notificationMethodError
             )
 
             RepeatCard(

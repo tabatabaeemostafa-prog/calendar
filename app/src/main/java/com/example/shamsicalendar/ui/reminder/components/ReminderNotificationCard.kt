@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.shamsicalendar.data.reminder.NotificationMethod
 import com.example.shamsicalendar.data.reminder.RemindBefore
+import com.example.shamsicalendar.ui.theme.HolidayRed
 import com.example.shamsicalendar.ui.theme.ReminderSurface
 import com.example.shamsicalendar.ui.theme.ReminderTextPrimary
 
@@ -28,7 +29,8 @@ fun ReminderNotificationCard(
     remindBefore: RemindBefore,
     onNotificationMethodSelected: (NotificationMethod) -> Unit,
     onRemindBeforeSelected: (RemindBefore) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notificationMethodError: String? = null
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -52,12 +54,20 @@ fun ReminderNotificationCard(
             Spacer(modifier = Modifier.height(6.dp))
             DropdownField(
                 selected = notificationMethod,
-                options = NotificationMethod.entries,
+                options = NotificationMethod.selectable,
                 optionLabel = { it.label },
                 onSelected = onNotificationMethodSelected,
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = Icons.Filled.NotificationsActive
             )
+            if (notificationMethodError != null) {
+                Text(
+                    text = notificationMethodError,
+                    color = HolidayRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
             Text(

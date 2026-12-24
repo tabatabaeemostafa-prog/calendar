@@ -1,5 +1,6 @@
 package com.example.shamsicalendar.domain.reminder
 
+import com.example.shamsicalendar.data.reminder.NotificationMethod
 import com.example.shamsicalendar.data.reminder.RepeatUnit
 import com.example.shamsicalendar.domain.model.ShamsiDate
 import com.example.shamsicalendar.domain.model.TimeOfDay
@@ -7,10 +8,12 @@ import com.example.shamsicalendar.domain.model.TimeOfDay
 data class FormValidationResult(
     val titleError: String? = null,
     val timeError: String? = null,
-    val repeatError: String? = null
+    val repeatError: String? = null,
+    val notificationMethodError: String? = null
 ) {
     val hasErrors: Boolean
-        get() = titleError != null || timeError != null || repeatError != null
+        get() = titleError != null || timeError != null || repeatError != null ||
+            notificationMethodError != null
 }
 
 object ReminderValidator {
@@ -25,11 +28,17 @@ object ReminderValidator {
     const val END_DATE_BEFORE_START = "تاریخ پایان نباید قبل از تاریخ شروع باشد."
     const val END_TIME_BEFORE_START = "ساعت پایان نباید قبل از ساعت شروع باشد."
     const val INTERVAL_REQUIRED = "لطفاً بازه تکرار را انتخاب کنید."
+    const val NOTIFICATION_METHOD_REQUIRED = "لطفاً روش یادآوری را انتخاب کنید."
     const val PERMISSION_REQUIRED = "برای نمایش یادآوری، مجوز اعلان را فعال کنید."
 
     fun validateForm(state: ReminderFormState): FormValidationResult {
         val titleError = if (state.title.trim().isEmpty()) TITLE_REQUIRED else null
         val timeError = if (state.time == null) TIME_REQUIRED else null
+        val methodError = if (state.notificationMethod == NotificationMethod.NONE) {
+            NOTIFICATION_METHOD_REQUIRED
+        } else {
+            null
+        }
 
         val unit = state.repeatUnit
         val repeatError = if (unit == null) {
@@ -53,7 +62,8 @@ object ReminderValidator {
         return FormValidationResult(
             titleError = titleError,
             timeError = timeError,
-            repeatError = repeatError
+            repeatError = repeatError,
+            notificationMethodError = methodError
         )
     }
 

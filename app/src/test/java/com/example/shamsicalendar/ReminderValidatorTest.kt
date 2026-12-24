@@ -1,5 +1,6 @@
 package com.example.shamsicalendar
 
+import com.example.shamsicalendar.data.reminder.NotificationMethod
 import com.example.shamsicalendar.data.reminder.RepeatUnit
 import com.example.shamsicalendar.domain.model.ShamsiDate
 import com.example.shamsicalendar.domain.model.TimeOfDay
@@ -36,6 +37,30 @@ class ReminderValidatorTest {
         date = startDate,
         time = startTime
     )
+
+    @Test
+    fun `missing notification method is rejected`() {
+        val result = ReminderValidator.validateForm(
+            validState().copy(notificationMethod = NotificationMethod.NONE)
+        )
+        assertEquals(ReminderValidator.NOTIFICATION_METHOD_REQUIRED, result.notificationMethodError)
+        assertTrue(result.hasErrors)
+    }
+
+    @Test
+    fun `notification and alarm methods are both valid`() {
+        val notification = ReminderValidator.validateForm(
+            validState().copy(notificationMethod = NotificationMethod.NOTIFICATION)
+        )
+        assertNull(notification.notificationMethodError)
+        assertFalse(notification.hasErrors)
+
+        val alarm = ReminderValidator.validateForm(
+            validState().copy(notificationMethod = NotificationMethod.ALARM)
+        )
+        assertNull(alarm.notificationMethodError)
+        assertFalse(alarm.hasErrors)
+    }
 
     @Test
     fun `valid form has no errors`() {

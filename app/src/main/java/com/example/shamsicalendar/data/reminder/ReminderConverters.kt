@@ -71,6 +71,6 @@ class ReminderConverters {
     fun fromNotificationMethod(value: NotificationMethod): String = value.name
 
     @TypeConverter
-    fun toNotificationMethod(value: String): NotificationMethod =
-        NotificationMethod.entries.firstOrNull { it.name == value } ?: NotificationMethod.NOTIFICATION
+    fun toNotificationMethod(value: String?): NotificationMethod =
+        NotificationMethod.entries.firstOrNull { it.name == value } ?: NotificationMethod.ALARM
 }

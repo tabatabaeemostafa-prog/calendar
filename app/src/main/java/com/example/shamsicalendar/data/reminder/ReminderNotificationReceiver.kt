@@ -28,15 +28,19 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
 
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(Dispatchers.Main.immediate).launch {
             try {
                 val dao = ReminderDatabase.getInstance(appContext).reminderDao()
                 val scheduler = AndroidReminderScheduler(appContext)
                 val handler = ReminderDeliveryHandler(
                     repository = ReminderRepository(dao),
                     scheduler = scheduler,
-                    notifier = { reminder ->
+                    notificationNotifier = { reminder ->
                         ReminderNotificationHelper.showReminderNotification(appContext, reminder)
+                    },
+                    alarmNotifier = { reminder ->
+                        ReminderNotificationHelper.showAlarmNotification(appContext, reminder)
+                        ReminderAlarmPlayer.play(appContext)
                     }
                 )
                 handler.handle(reminderId, occurrenceMs)

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.shamsicalendar.data.local.AssetHolidayLocalDataSource
 import com.example.shamsicalendar.data.reminder.ReminderNotificationHelper
+import com.example.shamsicalendar.data.reminder.ReminderRescheduler
 import com.example.shamsicalendar.data.repository.HolidayRepository
 import com.example.shamsicalendar.ui.calendar.CalendarScreen
 import com.example.shamsicalendar.ui.calendar.CalendarViewModel
@@ -36,15 +36,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ReminderNotificationHelper.createChannel(applicationContext)
+        // Rebuild alarms from Room on every app launch, using an application
+        // scope rather than Compose/ViewModel lifecycle.
+        ReminderRescheduler.rescheduleAllAsync(applicationContext)
 
         setContent {
             ShamsiCalendarTheme {
                 var screen by rememberSaveable { mutableStateOf(SCREEN_CALENDAR) }
                 val reminders by reminderViewModel.reminders.collectAsStateWithLifecycle()
-
-                LaunchedEffect(Unit) {
-                    reminderViewModel.rescheduleAllReminders()
-                }
 
                 when (screen) {
                     SCREEN_REMINDER_FORM -> ReminderScreen(

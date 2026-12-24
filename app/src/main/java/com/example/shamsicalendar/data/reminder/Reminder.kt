@@ -18,8 +18,24 @@ enum class RepeatUnit(val label: String, val repeatType: RepeatType) {
     MINUTE("دقیقه", RepeatType.TIME)
 }
 
-enum class NotificationMethod(val label: String) {
-    NOTIFICATION("اعلان در زمان مقرر")
+enum class NotificationMethod(val label: String, val description: String) {
+    NONE(
+        "بدون روش",
+        "روش یادآوری انتخاب نشده است."
+    ),
+    NOTIFICATION(
+        "اعلان",
+        "در زمان تعیین‌شده فقط یک اعلان معمولی نمایش داده شود."
+    ),
+    ALARM(
+        "آلارم",
+        "در زمان تعیین‌شده آلارم گوشی اجرا شود."
+    );
+
+    companion object {
+        /** Methods that can be selected by the user in the reminder form. */
+        val selectable: List<NotificationMethod> = listOf(NOTIFICATION, ALARM)
+    }
 }
 
 enum class RemindBefore(val minutes: Int, val label: String) {
@@ -51,7 +67,7 @@ data class Reminder(
     val selectedWeekDays: List<Int> = emptyList(),
     val endDate: ShamsiDate? = null,
     val endTime: TimeOfDay? = null,
-    val notificationMethod: NotificationMethod = NotificationMethod.NOTIFICATION,
+    val notificationMethod: NotificationMethod = NotificationMethod.ALARM,
     val remindBefore: Int = 0,
     val isEnabled: Boolean = true,
     val createdAt: Long = 0L,

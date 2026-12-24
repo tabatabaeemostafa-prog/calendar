@@ -1,5 +1,6 @@
 package com.example.shamsicalendar
 
+import com.example.shamsicalendar.data.reminder.NotificationMethod
 import com.example.shamsicalendar.data.reminder.Reminder
 import com.example.shamsicalendar.data.reminder.ReminderRepository
 import com.example.shamsicalendar.data.reminder.RepeatType
@@ -26,6 +27,7 @@ class ReminderDeliveryHandlerTest {
     private lateinit var scheduler: FakeReminderScheduler
     private lateinit var handler: ReminderDeliveryHandler
     private val notifications = mutableListOf<Reminder>()
+    private val alarms = mutableListOf<Reminder>()
     private var nowMs: Long = 0L
 
     private fun epoch(
@@ -49,10 +51,12 @@ class ReminderDeliveryHandlerTest {
         repository = ReminderRepository(dao)
         scheduler = FakeReminderScheduler(tehran) { nowMs }
         notifications.clear()
+        alarms.clear()
         handler = ReminderDeliveryHandler(
             repository = repository,
             scheduler = scheduler,
-            notifier = { reminder -> notifications.add(reminder) },
+            notificationNotifier = { reminder -> notifications.add(reminder) },
+            alarmNotifier = { reminder -> alarms.add(reminder) },
             timeZoneProvider = { tehran },
             nowProvider = { nowMs }
         )
@@ -62,7 +66,8 @@ class ReminderDeliveryHandlerTest {
         time: TimeOfDay = TimeOfDay(9, 0),
         endDate: ShamsiDate? = ShamsiDate(1405, 10, 10),
         endTime: TimeOfDay? = null,
-        enabled: Boolean = true
+        enabled: Boolean = true,
+        notificationMethod: NotificationMethod = NotificationMethod.NOTIFICATION
     ): Long = runBlocking {
         repository.save(
             Reminder(
@@ -75,6 +80,7 @@ class ReminderDeliveryHandlerTest {
                 repeatUnit = RepeatUnit.DAY,
                 endDate = endDate,
                 endTime = endTime,
+                notificationMethod = notificationMethod,
                 isEnabled = enabled,
                 createdAt = nowMs,
                 updatedAt = nowMs
@@ -83,8 +89,8 @@ class ReminderDeliveryHandlerTest {
     }
 
     @Test
-    fun `delivering due reminder creates local notification and schedules next occurrence`() {
-        val id = saveDailyReminder()
+    fun `delivering due notification reminder shows only local notification and schedules next occurrence`() {
+        val id = saveDailyReminder(notificationMethod = NotificationMethod.NOTIFICATION)
         val occurrence = epoch(2026, 12, 22, 9, 0)
 
         runBlocking { handler.handle(id, occurrence) }
@@ -93,6 +99,7 @@ class ReminderDeliveryHandlerTest {
         assertEquals(id, notified.id)
         assertEquals("دارو", notified.title)
         assertEquals("یک قرص", notified.description)
+        assertTrue(alarms.isEmpty())
         assertTrue(scheduler.cancelCalls.isEmpty())
         assertTrue(scheduler.scheduled.containsKey(id))
         assertEquals(
@@ -102,7 +109,41 @@ class ReminderDeliveryHandlerTest {
     }
 
     @Test
-    fun `single-shot reminder is delivered once marked disabled and not rescheduled`() {
+    fun `delivering due alarm reminder triggers alarm and schedules next occurrence`() {
+        val id = saveDailyReminder(notificationMethod = NotificationMethod.ALARM)
+        val occurrence = epoch(2026, 12, 22, 9, 0)
+
+        runBlocking { handler.handle(id, occurrence) }
+
+        val alarmed = alarms.single()
+        assertEquals(id, alarmed.id)
+        assertEquals("دارو", alarmed.title)
+        assertEquals(NotificationMethod.ALARM, alarmed.notificationMethod)
+        assertTrue(notifications.isEmpty())
+        assertTrue(scheduler.cancelCalls.isEmpty())
+        assertTrue(scheduler.scheduled.containsKey(id))
+        assertEquals(
+            epoch(2026, 12, 23, 9, 0),
+            scheduler.scheduledAlarmAt[id]
+        )
+    }
+
+    @Test
+    fun `repeating alarm executes on every occurrence`() {
+        val id = saveDailyReminder(notificationMethod = NotificationMethod.ALARM)
+
+        runBlocking { handler.handle(id, epoch(2026, 12, 22, 9, 0)) }
+        assertEquals(epoch(2026, 12, 23, 9, 0), scheduler.scheduledAlarmAt[id])
+
+        runBlocking { handler.handle(id, epoch(2026, 12, 23, 9, 0)) }
+        assertEquals(epoch(2026, 12, 24, 9, 0), scheduler.scheduledAlarmAt[id])
+
+        assertEquals(listOf(id, id), alarms.map { it.id })
+        assertTrue(notifications.isEmpty())
+    }
+
+    @Test
+    fun `single-shot notification reminder is delivered once marked disabled and not rescheduled`() {
         val id = runBlocking {
             repository.save(
                 Reminder(
@@ -110,6 +151,7 @@ class ReminderDeliveryHandlerTest {
                     description = "",
                     date = ShamsiDate(1405, 10, 1),
                     time = TimeOfDay(9, 0),
+                    notificationMethod = NotificationMethod.NOTIFICATION,
                     repeatType = RepeatType.NONE,
                     repeatInterval = null,
                     repeatUnit = null,
@@ -129,6 +171,7 @@ class ReminderDeliveryHandlerTest {
         val notified = notifications.single()
         assertEquals(id, notified.id)
         assertEquals("یک‌بار", notified.title)
+        assertTrue(alarms.isEmpty())
         assertFalse(scheduler.scheduled.containsKey(id))
         assertTrue(id in scheduler.cancelCalls)
 
@@ -145,11 +188,51 @@ class ReminderDeliveryHandlerTest {
     }
 
     @Test
-    fun `disabled reminder is not executed and any alarm is canceled`() {
-        val id = saveDailyReminder(enabled = false)
+    fun `single-shot alarm is delivered once marked disabled and not rescheduled`() {
+        val id = runBlocking {
+            repository.save(
+                Reminder(
+                    title = "آلارم یک‌بار",
+                    description = "توضیح",
+                    date = ShamsiDate(1405, 10, 1),
+                    time = TimeOfDay(9, 0),
+                    notificationMethod = NotificationMethod.ALARM,
+                    repeatType = RepeatType.NONE,
+                    repeatInterval = null,
+                    repeatUnit = null,
+                    selectedWeekDays = emptyList(),
+                    endDate = null,
+                    endTime = null,
+                    isEnabled = true,
+                    createdAt = nowMs,
+                    updatedAt = nowMs
+                )
+            )
+        }
+        val occurrence = epoch(2026, 12, 22, 9, 0)
+
+        runBlocking { handler.handle(id, occurrence) }
+
+        assertEquals(listOf("آلارم یک‌بار"), alarms.map { it.title })
+        assertTrue(notifications.isEmpty())
+        assertFalse(scheduler.scheduled.containsKey(id))
+        assertTrue(id in scheduler.cancelCalls)
+        assertFalse(runBlocking { repository.getById(id) }!!.isEnabled)
+
+        runBlocking { handler.handle(id, occurrence) }
+        assertEquals(1, alarms.size)
+    }
+
+    @Test
+    fun `disabled alarm reminder is not executed and any alarm is canceled`() {
+        val id = saveDailyReminder(
+            enabled = false,
+            notificationMethod = NotificationMethod.ALARM
+        )
 
         runBlocking { handler.handle(id, epoch(2026, 12, 22, 9, 0)) }
 
+        assertTrue(alarms.isEmpty())
         assertTrue(notifications.isEmpty())
         assertFalse(scheduler.scheduled.containsKey(id))
         assertEquals(listOf(id), scheduler.cancelCalls)
@@ -160,12 +243,14 @@ class ReminderDeliveryHandlerTest {
         val id = saveDailyReminder(
             time = TimeOfDay(9, 0),
             endDate = ShamsiDate(1405, 10, 1),
-            endTime = TimeOfDay(9, 0)
+            endTime = TimeOfDay(9, 0),
+            notificationMethod = NotificationMethod.ALARM
         )
         nowMs = epoch(2026, 12, 22, 10, 30)
 
         runBlocking { handler.handle(id, epoch(2026, 12, 22, 9, 0)) }
 
+        assertTrue(alarms.isEmpty())
         assertTrue(notifications.isEmpty())
         assertFalse(scheduler.scheduled.containsKey(id))
         assertEquals(listOf(id), scheduler.cancelCalls)
@@ -177,6 +262,7 @@ class ReminderDeliveryHandlerTest {
 
         runBlocking { handler.handle(missingId, epoch(2026, 12, 22, 9, 0)) }
 
+        assertTrue(alarms.isEmpty())
         assertTrue(notifications.isEmpty())
         assertEquals(listOf(missingId), scheduler.cancelCalls)
     }

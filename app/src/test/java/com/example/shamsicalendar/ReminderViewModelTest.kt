@@ -109,7 +109,7 @@ class ReminderViewModelTest {
         assertNull(state.repeatInterval)
         assertFalse(state.hasRepeat)
         assertEquals("بدون تکرار", state.repeatSummary)
-        assertEquals(NotificationMethod.NOTIFICATION, state.notificationMethod)
+        assertEquals(NotificationMethod.ALARM, state.notificationMethod)
         assertEquals(RemindBefore.AT_TIME, state.remindBefore)
         assertFalse(state.showTimePicker)
         assertFalse(state.showDatePicker)
@@ -626,7 +626,7 @@ class ReminderViewModelTest {
         assertTrue(saved.selectedWeekDays.isEmpty())
         assertEquals(ShamsiDate(1405, 10, 10), saved.endDate)
         assertNull(saved.endTime)
-        assertEquals(NotificationMethod.NOTIFICATION, saved.notificationMethod)
+        assertEquals(NotificationMethod.ALARM, saved.notificationMethod)
         assertEquals(0, saved.remindBefore)
         assertTrue(saved.isEnabled)
         assertEquals(nowMs, saved.createdAt)
@@ -828,9 +828,76 @@ class ReminderViewModelTest {
         assertTrue(state.saveSuccess)
         val saved = savedReminders().single()
         assertEquals(60, saved.remindBefore)
-        assertEquals(NotificationMethod.NOTIFICATION, saved.notificationMethod)
+        assertEquals(NotificationMethod.ALARM, saved.notificationMethod)
         // Occurrence at 11:30, one hour before => alarm at 10:30 (now is 10:00).
         assertEquals(epoch(2026, 12, 22, 10, 30), scheduler.scheduledAlarmAt[saved.id])
+    }
+
+    @Test
+    fun `notification method defaults to alarm and selected method is saved and restored on edit`() {
+        fillBasics(time = TimeOfDay(11, 0))
+        assertEquals(NotificationMethod.ALARM, viewModel.formState.value.notificationMethod)
+
+        // NONE is a data sentinel, not selectable by the user.
+        viewModel.onNotificationMethodSelected(NotificationMethod.NONE)
+        assertEquals(NotificationMethod.ALARM, viewModel.formState.value.notificationMethod)
+
+        viewModel.onNotificationMethodSelected(NotificationMethod.NOTIFICATION)
+        assertEquals(NotificationMethod.NOTIFICATION, viewModel.formState.value.notificationMethod)
+
+        viewModel.submitReminder()
+        assertTrue(viewModel.formState.value.saveSuccess)
+        val saved = savedReminders().single()
+        assertEquals(NotificationMethod.NOTIFICATION, saved.notificationMethod)
+
+        viewModel.consumeSaveSuccess()
+        viewModel.startEditReminder(saved)
+        assertEquals(NotificationMethod.NOTIFICATION, viewModel.formState.value.notificationMethod)
+
+        viewModel.onNotificationMethodSelected(NotificationMethod.ALARM)
+        viewModel.submitReminder()
+        assertTrue(viewModel.formState.value.saveSuccess)
+        assertEquals(NotificationMethod.ALARM, savedReminders().single().notificationMethod)
+    }
+
+    @Test
+    fun `reminder without a valid method reports error until notification or alarm is selected`() {
+        val id = runBlocking {
+            repository.save(
+                Reminder(
+                    title = "بدون روش",
+                    date = today,
+                    time = TimeOfDay(11, 0),
+                    notificationMethod = NotificationMethod.NONE,
+                    repeatType = RepeatType.NONE,
+                    createdAt = nowMs,
+                    updatedAt = nowMs
+                )
+            )
+        }
+        viewModel.startEditReminder(savedReminders().single())
+        assertEquals(NotificationMethod.NONE, viewModel.formState.value.notificationMethod)
+
+        viewModel.submitReminder()
+        var state = viewModel.formState.value
+        assertEquals(
+            ReminderValidator.NOTIFICATION_METHOD_REQUIRED,
+            state.notificationMethodError
+        )
+        assertFalse(state.saveSuccess)
+        assertEquals(NotificationMethod.NONE, savedReminders().single().notificationMethod)
+        assertFalse(scheduler.scheduled.containsKey(id))
+
+        viewModel.onNotificationMethodSelected(NotificationMethod.ALARM)
+        state = viewModel.formState.value
+        assertNull(state.notificationMethodError)
+        viewModel.submitReminder()
+
+        state = viewModel.formState.value
+        assertTrue(state.saveSuccess)
+        assertNull(state.notificationMethodError)
+        assertEquals(NotificationMethod.ALARM, savedReminders().single().notificationMethod)
+        assertTrue(scheduler.scheduled.containsKey(id))
     }
 
     @Test
