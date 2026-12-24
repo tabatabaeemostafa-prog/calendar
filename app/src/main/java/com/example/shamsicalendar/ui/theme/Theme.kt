@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Primary,
     onPrimary = OnPrimary,
     primaryContainer = PrimaryContainer,
@@ -26,7 +26,7 @@ private val LightColors = lightColorScheme(
     outline = OutlineLight
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFFC4A7FF),
     onPrimary = Color(0xFF2E0066),
     primaryContainer = Color(0xFF6A2BE0),

@@ -29,6 +29,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,8 @@ import com.example.shamsicalendar.domain.util.DateUtils
 import com.example.shamsicalendar.ui.calendar.components.CalendarGrid
 import com.example.shamsicalendar.ui.calendar.components.DayDetailsCard
 import com.example.shamsicalendar.ui.calendar.components.WeekDayHeader
+import com.example.shamsicalendar.ui.prayer.PrayerTimesCard
+import com.example.shamsicalendar.ui.prayer.PrayerTimesViewModel
 import com.example.shamsicalendar.ui.reminder.ReminderListCard
 import com.example.shamsicalendar.ui.reminder.components.GradientButton
 
@@ -52,6 +55,8 @@ import com.example.shamsicalendar.ui.reminder.components.GradientButton
 @Composable
 fun CalendarScreen(
     viewModel: CalendarViewModel,
+    prayerTimesViewModel: PrayerTimesViewModel,
+    dayDetailsViewModel: DayDetailsViewModel,
     reminders: List<Reminder> = emptyList(),
     onAddReminder: () -> Unit = {},
     onEditReminder: (Reminder) -> Unit = {},
@@ -59,6 +64,14 @@ fun CalendarScreen(
     onDeleteReminder: (Reminder) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val prayerState by prayerTimesViewModel.state.collectAsStateWithLifecycle()
+    val isDayDetailsExpanded by dayDetailsViewModel.isExpanded.collectAsStateWithLifecycle()
+
+    // Keep prayer times aligned with the selected Shamsi date (including
+    // month navigation and "today" refresh) without touching accordion state.
+    LaunchedEffect(state.selectedDate, state.today) {
+        prayerTimesViewModel.onDateSelected(state.selectedDate, state.today)
+    }
 
     Scaffold(
         topBar = {
@@ -103,7 +116,10 @@ fun CalendarScreen(
                     CalendarGrid(
                         days = state.monthDays,
                         selectedDate = state.selectedDate,
-                        onDaySelected = { viewModel.onSelectDate(it) }
+                        onDaySelected = { date ->
+                            viewModel.onSelectDate(date)
+                            prayerTimesViewModel.onDateSelected(date, state.today)
+                        }
                     )
                 }
             }
@@ -112,7 +128,17 @@ fun CalendarScreen(
 
             DayDetailsCard(
                 selectedDay = state.selectedDay,
-                showNoDataMessage = !state.hasEventsForSelectedYear
+                showNoDataMessage = !state.hasEventsForSelectedYear,
+                isExpanded = isDayDetailsExpanded,
+                onToggleExpanded = dayDetailsViewModel::toggleExpanded
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PrayerTimesCard(
+                state = prayerState,
+                expectedDate = state.selectedDate,
+                onToggleExpanded = prayerTimesViewModel::toggleExpanded
             )
 
             Spacer(modifier = Modifier.height(16.dp))

@@ -16,6 +16,8 @@ import com.example.shamsicalendar.data.reminder.ReminderRescheduler
 import com.example.shamsicalendar.data.repository.HolidayRepository
 import com.example.shamsicalendar.ui.calendar.CalendarScreen
 import com.example.shamsicalendar.ui.calendar.CalendarViewModel
+import com.example.shamsicalendar.ui.calendar.DayDetailsViewModel
+import com.example.shamsicalendar.ui.prayer.PrayerTimesViewModel
 import com.example.shamsicalendar.ui.reminder.ReminderScreen
 import com.example.shamsicalendar.ui.reminder.ReminderViewModel
 import com.example.shamsicalendar.ui.theme.ShamsiCalendarTheme
@@ -30,6 +32,14 @@ class MainActivity : ComponentActivity() {
 
     private val reminderViewModel: ReminderViewModel by viewModels {
         ReminderViewModel.Factory(applicationContext)
+    }
+
+    private val prayerTimesViewModel: PrayerTimesViewModel by viewModels {
+        PrayerTimesViewModel.Factory(applicationContext)
+    }
+
+    private val dayDetailsViewModel: DayDetailsViewModel by viewModels {
+        DayDetailsViewModel.Factory(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +63,8 @@ class MainActivity : ComponentActivity() {
                     )
                     else -> CalendarScreen(
                         viewModel = viewModel,
+                        prayerTimesViewModel = prayerTimesViewModel,
+                        dayDetailsViewModel = dayDetailsViewModel,
                         reminders = reminders,
                         onAddReminder = {
                             reminderViewModel.startNewReminder()
